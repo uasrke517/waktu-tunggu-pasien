@@ -1,0 +1,1140 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sistem Monitoring Waktu Tunggu Pasien</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* ════════════════════════════════════════════════════════
+   RESET & ROOT
+   ════════════════════════════════════════════════════════ */
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+
+:root {
+  --bg:          #0c1117;
+  --surface:     #161b22;
+  --surface2:    #1c2333;
+  --border:      rgba(144,160,185,.12);
+  --border-hover:rgba(144,160,185,.28);
+  --text:        #e6edf3;
+  --text-muted:  #8b949e;
+  --text-dim:    #484f58;
+  --accent:      #58a6ff;
+  --accent2:     #7c3aed;
+  --success:     #3fb950;
+  --warning:     #d29922;
+  --danger:      #f85149;
+  --cyan:        #39c5bb;
+  --radius:      12px;
+  --radius-sm:   8px;
+  --shadow:      0 8px 32px rgba(0,0,0,.35);
+  --font:        'Inter', system-ui, sans-serif;
+  --font-mono:   'JetBrains Mono', monospace;
+}
+
+html { scroll-behavior:smooth; }
+body {
+  font-family:var(--font);
+  background:var(--bg);
+  color:var(--text);
+  min-height:100vh;
+  line-height:1.55;
+  -webkit-font-smoothing:antialiased;
+}
+
+/* ════════════════════════════════════════════════════════
+   AMBIENT BACKGROUND
+   ════════════════════════════════════════════════════════ */
+.ambient {
+  position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden;
+}
+.ambient::before {
+  content:'';
+  position:absolute;
+  width:700px; height:700px;
+  background:radial-gradient(circle, rgba(88,166,255,.07) 0%, transparent 65%);
+  top:-200px; left:-180px; border-radius:50%;
+}
+.ambient::after {
+  content:'';
+  position:absolute;
+  width:500px; height:500px;
+  background:radial-gradient(circle, rgba(124,58,237,.06) 0%, transparent 65%);
+  bottom:-120px; right:-100px; border-radius:50%;
+}
+
+/* ════════════════════════════════════════════════════════
+   PAGES & NAVIGATION
+   ════════════════════════════════════════════════════════ */
+.page { display:none; position:relative; z-index:1; }
+.page.active {
+  display:block;
+  animation: pageIn .38s cubic-bezier(.22,1,.36,1);
+}
+@keyframes pageIn {
+  from { opacity:0; transform:translateY(14px); }
+  to   { opacity:1; transform:translateY(0); }
+}
+
+/* ════════════════════════════════════════════════════════
+   LAYOUT
+   ════════════════════════════════════════════════════════ */
+.wrap {
+  max-width:780px;
+  margin:0 auto;
+  padding:36px 20px 72px;
+}
+.wrap-wide { max-width:1060px; }
+
+/* ════════════════════════════════════════════════════════
+   CARD
+   ════════════════════════════════════════════════════════ */
+.card {
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:20px;
+  padding:38px 34px;
+  box-shadow:var(--shadow);
+}
+
+/* ════════════════════════════════════════════════════════
+   HEADER
+   ════════════════════════════════════════════════════════ */
+.hdr { text-align:center; margin-bottom:34px; }
+.hdr-tag {
+  display:inline-flex; align-items:center; gap:7px;
+  background:linear-gradient(135deg, var(--accent), var(--accent2));
+  color:#fff;
+  font-size:.7rem; font-weight:700; letter-spacing:2px; text-transform:uppercase;
+  padding:6px 18px; border-radius:40px;
+  margin-bottom:16px;
+  box-shadow:0 3px 16px rgba(88,166,255,.28);
+}
+.hdr h1 {
+  font-size:1.7rem; font-weight:800;
+  color:var(--text);
+  letter-spacing:-.3px;
+}
+.hdr p { color:var(--text-muted); font-size:.85rem; margin-top:5px; }
+
+/* ════════════════════════════════════════════════════════
+   BUTTONS
+   ════════════════════════════════════════════════════════ */
+.btn {
+  display:flex; align-items:center; justify-content:center; gap:9px;
+  width:100%; padding:15px 22px;
+  border:none; border-radius:var(--radius);
+  font:600 .9rem/1 var(--font);
+  cursor:pointer;
+  transition:transform .2s cubic-bezier(.22,1,.36,1), box-shadow .2s;
+  margin-bottom:10px;
+  letter-spacing:.3px;
+}
+.btn-primary {
+  background:linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%);
+  color:#fff;
+  box-shadow:0 4px 18px rgba(88,166,255,.22);
+}
+.btn-primary:hover { transform:translateY(-2px); box-shadow:0 6px 24px rgba(88,166,255,.38); }
+
+.btn-ghost {
+  background:var(--surface2);
+  color:var(--text-muted);
+  border:1px solid var(--border);
+  box-shadow:none;
+}
+.btn-ghost:hover { border-color:var(--border-hover); color:var(--text); }
+
+.btn-back {
+  display:inline-flex; align-items:center; gap:6px;
+  background:transparent;
+  color:var(--text-muted);
+  font:500 .78rem/1 var(--font);
+  border:1px solid var(--border);
+  border-radius:var(--radius-sm);
+  padding:7px 14px;
+  cursor:pointer;
+  margin-bottom:24px;
+  transition:all .18s;
+  width:auto;
+}
+.btn-back:hover { border-color:var(--border-hover); color:var(--text); background:var(--surface2); }
+
+.btn-sm {
+  width:auto; padding:6px 15px;
+  font-size:.76rem; border-radius:var(--radius-sm);
+  margin-bottom:0;
+}
+.btn-success { background:linear-gradient(135deg,#2ea043,#238636); color:#fff; box-shadow:0 3px 14px rgba(46,160,67,.25); }
+.btn-success:hover { transform:translateY(-1px); box-shadow:0 5px 20px rgba(46,160,67,.38); }
+.btn-info { background:linear-gradient(135deg,var(--accent),#1d76db); color:#fff; box-shadow:0 3px 14px rgba(88,166,255,.25); }
+.btn-info:hover { transform:translateY(-1px); box-shadow:0 5px 20px rgba(88,166,255,.35); }
+
+/* ════════════════════════════════════════════════════════
+   FORM
+   ════════════════════════════════════════════════════════ */
+.lbl {
+  display:block;
+  font-size:.72rem; font-weight:600; color:var(--text-muted);
+  letter-spacing:.7px; text-transform:uppercase;
+  margin-bottom:6px;
+}
+.inp {
+  width:100%; padding:10px 13px;
+  background:var(--surface2);
+  border:1px solid var(--border);
+  border-radius:var(--radius-sm);
+  color:var(--text); font-size:.86rem;
+  font-family:var(--font);
+  transition:border-color .18s, box-shadow .18s;
+  outline:none;
+  margin-bottom:14px;
+}
+.inp:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(88,166,255,.15); }
+.inp::placeholder { color:var(--text-dim); }
+select.inp { appearance:auto; }
+textarea.inp { resize:vertical; min-height:58px; }
+
+.row { display:flex; gap:12px; }
+.col  { flex:1; min-width:0; }
+
+/* ════════════════════════════════════════════════════════
+   ALERTS
+   ════════════════════════════════════════════════════════ */
+.alert {
+  padding:11px 16px; border-radius:var(--radius-sm);
+  font-size:.8rem; margin-bottom:14px;
+  display:flex; align-items:center; gap:9px;
+}
+.alert-success { background:rgba(63,185,80,.09);  border:1px solid rgba(63,185,80,.22);  color:var(--success); }
+.alert-danger  { background:rgba(248,81,73,.09);  border:1px solid rgba(248,81,73,.22);  color:var(--danger); }
+.alert-info    { background:rgba(88,166,255,.07); border:1px solid rgba(88,166,255,.18); color:var(--accent); }
+.alert-warn    { background:rgba(210,153,34,.08); border:1px solid rgba(210,153,34,.2);  color:var(--warning); }
+
+/* ════════════════════════════════════════════════════════
+   DEMO INFO BOX
+   ════════════════════════════════════════════════════════ */
+.demo-box {
+  background:rgba(124,58,237,.07);
+  border:1px solid rgba(124,58,237,.18);
+  border-radius:var(--radius);
+  padding:16px 20px;
+  margin-top:18px;
+  font-size:.76rem;
+  color:#a78bfa;
+  text-align:center;
+  line-height:1.8;
+}
+.demo-box strong { color:#c4b5fd; }
+.demo-box code {
+  background:rgba(124,58,237,.18);
+  padding:2px 8px; border-radius:5px;
+  font-family:var(--font-mono);
+  font-size:.82em; color:#ddd6fe;
+}
+
+/* ════════════════════════════════════════════════════════
+   ANTRIAN RESULT CARD
+   ════════════════════════════════════════════════════════ */
+.antrian-card {
+  background:linear-gradient(135deg, rgba(88,166,255,.05), rgba(124,58,237,.05));
+  border:1px solid rgba(88,166,255,.14);
+  border-radius:18px;
+  padding:30px 24px;
+  text-align:center;
+  margin-top:24px;
+}
+.antrian-num {
+  font-size:3rem; font-weight:800;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+  background-clip:text;
+}
+.antrian-name { font-weight:700; font-size:1.05rem; color:var(--text); margin-top:6px; }
+.antrian-card hr { border:none; border-top:1px solid var(--border); margin:18px 0; }
+
+.info-row { display:flex; justify-content:center; gap:28px; flex-wrap:wrap; margin-top:14px; }
+.info-item { text-align:center; }
+.info-item strong { display:block; font-size:.68rem; color:var(--text-dim); letter-spacing:.8px; text-transform:uppercase; margin-bottom:4px; font-weight:600; }
+.info-item span { color:var(--text); font-size:.88rem; }
+
+/* ════════════════════════════════════════════════════════
+   STATUS BADGES
+   ════════════════════════════════════════════════════════ */
+.badge {
+  display:inline-block;
+  padding:4px 13px;
+  border-radius:20px;
+  font-size:.73rem; font-weight:600;
+}
+.badge-menunggu { background:rgba(210,153,34,.1);  color:var(--warning); border:1px solid rgba(210,153,34,.22); }
+.badge-dilayani { background:rgba(88,166,255,.1);  color:var(--accent);  border:1px solid rgba(88,166,255,.22); }
+.badge-selesai  { background:rgba(63,185,80,.1);   color:var(--success); border:1px solid rgba(63,185,80,.22);  }
+
+/* ════════════════════════════════════════════════════════
+   STAT BOXES
+   ════════════════════════════════════════════════════════ */
+.stats { display:flex; gap:12px; margin-bottom:24px; flex-wrap:wrap; }
+.stat {
+  flex:1; min-width:110px;
+  background:var(--surface2);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  padding:18px 10px;
+  text-align:center;
+}
+.stat-num { font-size:1.85rem; font-weight:800; color:var(--accent); }
+.stat-lbl { color:var(--text-dim); font-size:.7rem; margin-top:4px; letter-spacing:.5px; text-transform:uppercase; }
+
+/* ════════════════════════════════════════════════════════
+   TABLE
+   ════════════════════════════════════════════════════════ */
+.tbl-wrap { overflow-x:auto; border-radius:var(--radius); border:1px solid var(--border); }
+table.tbl { width:100%; border-collapse:collapse; font-size:.82rem; }
+table.tbl th {
+  background:rgba(22,27,34,.7);
+  color:var(--text-dim);
+  padding:11px 13px;
+  text-align:left;
+  font-weight:600; font-size:.7rem;
+  letter-spacing:.6px; text-transform:uppercase;
+  border-bottom:1px solid var(--border);
+  white-space:nowrap;
+}
+table.tbl td {
+  padding:11px 13px;
+  border-bottom:1px solid rgba(144,160,185,.06);
+  color:var(--text);
+  white-space:nowrap;
+}
+table.tbl tr:last-child td { border-bottom:none; }
+table.tbl tr:hover td { background:rgba(144,160,185,.03); }
+table.tbl .empty-row td { text-align:center; color:var(--text-muted); padding:28px; white-space:normal; }
+
+/* ════════════════════════════════════════════════════════
+   RM LIST CARDS
+   ════════════════════════════════════════════════════════ */
+.rm-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:9px; }
+.rm-card {
+  background:var(--surface2);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  padding:14px 16px;
+  cursor:pointer;
+  transition:all .18s;
+  display:flex; justify-content:space-between; align-items:center;
+}
+.rm-card:hover { border-color:var(--accent); background:rgba(88,166,255,.05); transform:translateY(-1px); }
+.rm-card .rm-id   { color:var(--accent); font-weight:700; font-size:.82rem; }
+.rm-card .rm-name { color:var(--text-muted); font-size:.76rem; margin-top:2px; }
+.rm-card .rm-ant  { color:var(--text-dim); font-size:.72rem; margin-top:2px; }
+
+.poli-label {
+  color:var(--accent); font-weight:700; font-size:.76rem;
+  letter-spacing:1px; text-transform:uppercase;
+  border-bottom:1px solid rgba(88,166,255,.18);
+  padding-bottom:8px; margin:22px 0 10px;
+}
+.poli-label:first-child { margin-top:0; }
+
+/* ════════════════════════════════════════════════════════
+   REKOMENDASI
+   ════════════════════════════════════════════════════════ */
+.reko {
+  background:rgba(210,153,34,.06);
+  border:1px solid rgba(210,153,34,.18);
+  border-radius:var(--radius);
+  padding:16px 20px;
+  margin-bottom:20px;
+}
+.reko .reko-title { color:var(--warning); font-size:.76rem; font-weight:700; letter-spacing:.5px; }
+.reko ul { margin-top:7px; padding-left:18px; color:var(--text-muted); font-size:.8rem; }
+.reko li { margin-top:4px; }
+
+/* ════════════════════════════════════════════════════════
+   PASIEN LAMA SEARCH
+   ════════════════════════════════════════════════════════ */
+.pasien-lama-wrap { position:relative; margin-bottom:22px; }
+.pasien-lama-row { display:flex; gap:8px; }
+.pasien-lama-row .inp { margin-bottom:0; flex:1; }
+.pasien-lama-row .btn { width:auto; padding:10px 18px; margin-bottom:0; font-size:.8rem; }
+
+.pl-dropdown {
+  position:absolute; top:calc(100% + 4px); left:0; right:0; z-index:50;
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  box-shadow:0 12px 36px rgba(0,0,0,.45);
+  max-height:260px;
+  overflow-y:auto;
+  display:none;
+}
+.pl-dropdown.open { display:block; animation: plDown .18s ease; }
+@keyframes plDown { from { opacity:0; transform:translateY(-6px); } to { opacity:1; transform:translateY(0); } }
+
+.pl-item {
+  display:flex; justify-content:space-between; align-items:center;
+  padding:11px 14px;
+  cursor:pointer;
+  border-bottom:1px solid rgba(144,160,185,.06);
+  transition:background .14s;
+}
+.pl-item:last-child { border-bottom:none; }
+.pl-item:hover { background:rgba(88,166,255,.06); }
+.pl-item .pl-left .pl-rm   { color:var(--accent); font-weight:700; font-size:.82rem; }
+.pl-item .pl-left .pl-nama { color:var(--text); font-size:.8rem; margin-top:2px; }
+.pl-item .pl-right          { color:var(--text-dim); font-size:.72rem; text-align:right; line-height:1.5; }
+
+.pl-empty {
+  padding:18px; text-align:center;
+  color:var(--text-dim); font-size:.8rem;
+}
+
+.pl-divider {
+  display:flex; align-items:center; gap:10px;
+  margin:18px 0 6px;
+  color:var(--text-dim); font-size:.72rem; letter-spacing:.5px; text-transform:uppercase;
+}
+.pl-divider::before, .pl-divider::after {
+  content:''; flex:1; height:1px; background:var(--border);
+}
+
+/* ════════════════════════════════════════════════════════
+   TIME COLORS
+   ════════════════════════════════════════════════════════ */
+.c-ok   { color:var(--success); font-weight:700; }
+.c-warn { color:var(--warning); font-weight:700; }
+.c-bad  { color:var(--danger);  font-weight:700; }
+
+/* ════════════════════════════════════════════════════════
+   SCROLLBAR
+   ════════════════════════════════════════════════════════ */
+::-webkit-scrollbar { width:6px; height:6px; }
+::-webkit-scrollbar-track { background:transparent; }
+::-webkit-scrollbar-thumb { background:var(--border); border-radius:3px; }
+::-webkit-scrollbar-thumb:hover { background:var(--border-hover); }
+</style>
+</head>
+<body>
+
+<!-- AMBIENT BG -->
+<div class="ambient"></div>
+
+<!-- ══════════════════════════════════════════════════════════
+     HALAMAN 1 — HOME
+     ══════════════════════════════════════════════════════════ -->
+<div id="page-home" class="page active">
+  <div class="wrap">
+    <div class="card">
+      <div class="hdr">
+        <div class="hdr-tag">🏥 Sistem Monitoring</div>
+        <h1>Waktu Tunggu Pasien</h1>
+        <p>Pantau antrian &amp; pelayanan secara real-time</p>
+      </div>
+      <button class="btn btn-primary" onclick="showPage('cek-antrian')">🔍&nbsp; Cek Antrian Saya</button>
+      <button class="btn btn-primary" onclick="showPage('login')">🔐&nbsp; Login Petugas</button>
+      <button class="btn btn-primary" onclick="generateDemoData()">⚙️&nbsp; Generate Data Demo</button>
+      <div id="demo-message" class="alert alert-success" style="display:none;">
+        ✅ Data demo berhasil di-generate! Silakan coba fitur-fitur sistem.
+      </div>
+      <div class="demo-box">
+        <strong>📋 Info Login Demo</strong><br>
+        Pendaftaran: <code>pendaftaran / daftar123</code><br>
+        Dokter: <code>dokter / dokter123</code><br>
+        PMIK: <code>pmik / pmik123</code>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     HALAMAN 2 — CEK ANTRIAN
+     ══════════════════════════════════════════════════════════ -->
+<div id="page-cek-antrian" class="page">
+  <div class="wrap">
+    <div class="card">
+      <button class="btn btn-back" onclick="showPage('home')">← Kembali</button>
+      <div class="hdr">
+        <div class="hdr-tag">🔍 Cek Antrian</div>
+        <h1>Status Antrian Pasien</h1>
+        <p>Masukkan No. Rekam Medis Anda</p>
+      </div>
+      <label class="lbl">No. Rekam Medis</label>
+      <input class="inp" type="text" id="searchRM" placeholder="Contoh: RM001234" onkeydown="if(event.key==='Enter') cariAntrian()">
+      <button class="btn btn-primary" onclick="cariAntrian()">🔍&nbsp; Cari Antrian</button>
+      <button class="btn btn-ghost" onclick="lihatSemuaRM()">📋&nbsp; Lihat Semua No. RM Hari Ini</button>
+      <div id="error-cek" class="alert alert-danger" style="display:none;"></div>
+      <div id="daftar-rm" style="display:none; margin-top:22px;"></div>
+      <div id="result-antrian" style="display:none;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     HALAMAN 3 — LOGIN
+     ══════════════════════════════════════════════════════════ -->
+<div id="page-login" class="page">
+  <div class="wrap">
+    <div class="card">
+      <button class="btn btn-back" onclick="showPage('home')">← Kembali</button>
+      <div class="hdr">
+        <div class="hdr-tag">🔐 Login</div>
+        <h1>Login Petugas</h1>
+      </div>
+      <label class="lbl">Username</label>
+      <input class="inp" type="text" id="username" placeholder="Username">
+      <label class="lbl">Password</label>
+      <input class="inp" type="password" id="password" placeholder="Password" onkeydown="if(event.key==='Enter') doLogin()">
+      <label class="lbl">Role</label>
+      <select class="inp" id="role">
+        <option value="">-- Pilih Role --</option>
+        <option value="pendaftaran">Petugas Pendaftaran</option>
+        <option value="dokter">Dokter / Petugas Poli</option>
+        <option value="pmik">Petugas PMIK</option>
+      </select>
+      <button class="btn btn-primary" onclick="doLogin()">Login</button>
+      <div id="error-login" class="alert alert-danger" style="display:none;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     HALAMAN 4 — PENDAFTARAN
+     ══════════════════════════════════════════════════════════ -->
+<div id="page-pendaftaran" class="page">
+  <div class="wrap">
+    <div class="card">
+      <button class="btn btn-back" onclick="logout()">← Logout</button>
+      <div class="hdr">
+        <div class="hdr-tag">📝 Pendaftaran</div>
+        <h1>Pendaftaran Pasien</h1>
+        <p>Form Pendaftaran Rawat Jalan</p>
+      </div>
+      <div id="success-daftar" class="alert alert-success" style="display:none;"></div>
+
+      <!-- PASIEN LAMA SEARCH -->
+      <div class="pasien-lama-wrap" id="pasienLamaWrap">
+        <label class="lbl">🔎 Cari Pasien Lama (isi otomatis)</label>
+        <div class="pasien-lama-row">
+          <input class="inp" type="text" id="searchPasienLama" placeholder="Ketik No. RM atau Nama…" autocomplete="off" oninput="filterPasienLama()" onfocus="filterPasienLama()">
+          <button type="button" class="btn btn-ghost" onclick="clearPasienLamaSearch()">✕</button>
+        </div>
+        <div class="pl-dropdown" id="plDropdown"></div>
+      </div>
+
+      <div class="pl-divider">atau isi manual di bawah</div>
+      <form id="formPendaftaran">
+        <div class="row">
+          <div class="col">
+            <label class="lbl">No. Rekam Medis *</label>
+            <input class="inp" type="text" name="noRM" required>
+          </div>
+          <div class="col">
+            <label class="lbl">NIK *</label>
+            <input class="inp" type="text" name="nik" maxlength="16" required>
+          </div>
+        </div>
+        <div class="row">
+          <div class="col">
+            <label class="lbl">Nama Lengkap *</label>
+            <input class="inp" type="text" name="namaLengkap" required>
+          </div>
+          <div class="col">
+            <label class="lbl">Tanggal Lahir *</label>
+            <input class="inp" type="date" name="tanggalLahir" required>
+          </div>
+        </div>
+        <div class="row">
+          <div class="col">
+            <label class="lbl">Jenis Kelamin *</label>
+            <select class="inp" name="jenisKelamin" required>
+              <option value="">-- Pilih --</option>
+              <option value="L">Laki-laki</option>
+              <option value="P">Perempuan</option>
+            </select>
+          </div>
+          <div class="col">
+            <label class="lbl">No. Telepon *</label>
+            <input class="inp" type="tel" name="noTelepon" required>
+          </div>
+        </div>
+        <label class="lbl">Alamat *</label>
+        <textarea class="inp" name="alamat" rows="2" required></textarea>
+        <div class="row">
+          <div class="col">
+            <label class="lbl">Poli Tujuan *</label>
+            <select class="inp" name="poliTujuan" required>
+              <option value="">-- Pilih Poli --</option>
+              <option value="Poli Umum">Poli Umum</option>
+              <option value="Poli Gigi">Poli Gigi</option>
+              <option value="Poli Anak">Poli Anak</option>
+              <option value="Poli Mata">Poli Mata</option>
+              <option value="Poli Kebidanan">Poli Kebidanan</option>
+            </select>
+          </div>
+          <div class="col">
+            <label class="lbl">Pembayaran *</label>
+            <select class="inp" name="jenisPembayaran" required>
+              <option value="">-- Pilih --</option>
+              <option value="BPJS">BPJS</option>
+              <option value="Umum">Umum</option>
+              <option value="Asuransi">Asuransi</option>
+            </select>
+          </div>
+        </div>
+        <label class="lbl">Keluhan</label>
+        <textarea class="inp" name="keluhan" rows="2"></textarea>
+        <button type="submit" class="btn btn-success">✅&nbsp; Daftar Pasien</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     HALAMAN 5 — DOKTER / POLI
+     ══════════════════════════════════════════════════════════ -->
+<div id="page-dokter" class="page">
+  <div class="wrap wrap-wide">
+    <div class="card">
+      <button class="btn btn-back" onclick="logout()">← Logout</button>
+      <div class="hdr">
+        <div class="hdr-tag">🏥 Pelayanan Poli</div>
+        <h1>Daftar Antrian Pasien</h1>
+      </div>
+      <div class="stats">
+        <div class="stat">
+          <div class="stat-num" id="stat-menunggu" style="color:var(--warning)">0</div>
+          <div class="stat-lbl">Menunggu</div>
+        </div>
+        <div class="stat">
+          <div class="stat-num" id="stat-dilayani" style="color:var(--accent)">0</div>
+          <div class="stat-lbl">Dilayani</div>
+        </div>
+        <div class="stat">
+          <div class="stat-num" id="stat-selesai" style="color:var(--success)">0</div>
+          <div class="stat-lbl">Selesai</div>
+        </div>
+      </div>
+      <label class="lbl">Filter Poli</label>
+      <select class="inp" id="filterPoli" onchange="loadDokterData()">
+        <option value="">Semua Poli</option>
+        <option value="Poli Umum">Poli Umum</option>
+        <option value="Poli Gigi">Poli Gigi</option>
+        <option value="Poli Anak">Poli Anak</option>
+        <option value="Poli Mata">Poli Mata</option>
+        <option value="Poli Kebidanan">Poli Kebidanan</option>
+      </select>
+      <div id="table-dokter"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     HALAMAN 6 — PMIK
+     ══════════════════════════════════════════════════════════ -->
+<div id="page-pmik" class="page">
+  <div class="wrap wrap-wide">
+    <div class="card">
+      <button class="btn btn-back" onclick="logout()">← Logout</button>
+      <div class="hdr">
+        <div class="hdr-tag">📊 Dashboard PMIK</div>
+        <h1>Laporan Monitoring Waktu Tunggu</h1>
+      </div>
+      <div class="stats">
+        <div class="stat">
+          <div class="stat-num" id="pmik-total">0</div>
+          <div class="stat-lbl">Total Pasien</div>
+        </div>
+        <div class="stat">
+          <div class="stat-num" id="pmik-avg">0</div>
+          <div class="stat-lbl">Rata-rata (min)</div>
+        </div>
+        <div class="stat">
+          <div class="stat-num" id="pmik-fastest" style="color:var(--success)">0</div>
+          <div class="stat-lbl">Tercepat (min)</div>
+        </div>
+        <div class="stat">
+          <div class="stat-num" id="pmik-slowest" style="color:var(--danger)">0</div>
+          <div class="stat-lbl">Terlama (min)</div>
+        </div>
+      </div>
+      <div id="pmik-rekomendasi"></div>
+      <div id="table-pmik"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     JAVASCRIPT
+     ══════════════════════════════════════════════════════════ -->
+<script>
+// ── STATE ─────────────────────────────────────────────────
+let currentUser = null;
+
+// ── NAVIGATION ────────────────────────────────────────────
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (name === 'dokter') loadDokterData();
+  if (name === 'pmik')   loadPMIKData();
+}
+
+// ── HELPERS ───────────────────────────────────────────────
+function getPatients() {
+  return JSON.parse(localStorage.getItem('patients')) || [];
+}
+function savePatients(arr) {
+  localStorage.setItem('patients', JSON.stringify(arr));
+}
+function todayPatients() {
+  const today = new Date().toDateString();
+  return getPatients().filter(p => new Date(p.waktuDaftar).toDateString() === today);
+}
+function badgeHtml(status) {
+  return `<span class="badge badge-${status.toLowerCase()}">${status}</span>`;
+}
+
+// ── GENERATE DEMO DATA ────────────────────────────────────
+function generateDemoData() {
+  const today = new Date();
+  const raw = [
+    {noRM:'RM001234',nama:'Budi Santoso',     poli:'Poli Umum',     status:'Selesai',  wt:15},
+    {noRM:'RM001235',nama:'Siti Aminah',      poli:'Poli Umum',     status:'Selesai',  wt:22},
+    {noRM:'RM001236',nama:'Ahmad Hidayat',    poli:'Poli Umum',     status:'Dilayani', wt:null},
+    {noRM:'RM001237',nama:'Rina Marlina',     poli:'Poli Umum',     status:'Menunggu', wt:null},
+    {noRM:'RM001238',nama:'Joko Widodo',      poli:'Poli Umum',     status:'Menunggu', wt:null},
+    {noRM:'RM001239',nama:'Mega Kartika',     poli:'Poli Umum',     status:'Menunggu', wt:null},
+    {noRM:'RM002101',nama:'Dewi Lestari',     poli:'Poli Gigi',     status:'Selesai',  wt:18},
+    {noRM:'RM002102',nama:'Rudi Hermawan',    poli:'Poli Gigi',     status:'Dilayani', wt:null},
+    {noRM:'RM002103',nama:'Linda Suryani',    poli:'Poli Gigi',     status:'Menunggu', wt:null},
+    {noRM:'RM002104',nama:'Bambang Wijaya',   poli:'Poli Gigi',     status:'Menunggu', wt:null},
+    {noRM:'RM003201',nama:'Aditya Pratama',   poli:'Poli Anak',     status:'Selesai',  wt:12},
+    {noRM:'RM003202',nama:'Zahra Amelia',     poli:'Poli Anak',     status:'Menunggu', wt:null},
+    {noRM:'RM003203',nama:'Fahri Rahman',     poli:'Poli Anak',     status:'Menunggu', wt:null},
+    {noRM:'RM004301',nama:'Rina Kusuma',      poli:'Poli Mata',     status:'Dilayani', wt:null},
+    {noRM:'RM004302',nama:'Anton Wijaya',     poli:'Poli Mata',     status:'Menunggu', wt:null},
+    {noRM:'RM004303',nama:'Sri Mulyani',      poli:'Poli Mata',     status:'Menunggu', wt:null},
+    {noRM:'RM005401',nama:'Wulan Sari',       poli:'Poli Kebidanan',status:'Selesai',  wt:25},
+    {noRM:'RM005402',nama:'Ratna Dewi',       poli:'Poli Kebidanan',status:'Dilayani', wt:null},
+    {noRM:'RM005403',nama:'Indah Permata',    poli:'Poli Kebidanan',status:'Menunggu', wt:null},
+    {noRM:'RM005404',nama:'Sari Rahayu',      poli:'Poli Kebidanan',status:'Menunggu', wt:null}
+  ];
+  const codes    = {  'Poli Umum':'A','Poli Gigi':'B','Poli Anak':'C','Poli Mata':'D','Poli Kebidanan':'E' };
+  const counters = {};
+  const list = raw.map((p, i) => {
+    if (!counters[p.poli]) counters[p.poli] = 0;
+    counters[p.poli]++;
+    const daftar = new Date(today);
+    daftar.setHours(8, i * 15, 0, 0);
+    const d = {
+      id: 'P' + Date.now() + i,
+      nomorAntrian: codes[p.poli] + String(counters[p.poli]).padStart(3,'0'),
+      noRM: p.noRM,
+      nik: '320123456789' + String(i).padStart(4,'0'),
+      namaLengkap: p.nama,
+      tanggalLahir: '1985-05-15',
+      jenisKelamin: i % 2 === 0 ? 'L' : 'P',
+      noTelepon: '0812345678' + i,
+      alamat: 'Jl. Demo No. ' + (i+1),
+      poliTujuan: p.poli,
+      jenisPembayaran: i % 3 === 0 ? 'BPJS' : 'Umum',
+      keluhan: 'Keluhan pasien demo #' + (i+1),
+      waktuDaftar: daftar.toISOString(),
+      status: p.status
+    };
+    if (p.status === 'Dilayani') {
+      const m = new Date(daftar); m.setMinutes(m.getMinutes()+5);
+      d.waktuMulaiLayanan = m.toISOString();
+    }
+    if (p.status === 'Selesai') {
+      const m = new Date(daftar); m.setMinutes(m.getMinutes()+p.wt);
+      d.waktuMulaiLayanan = m.toISOString();
+      d.waktuSelesai      = m.toISOString();
+      d.waktuTungguMenit  = p.wt;
+    }
+    return d;
+  });
+  savePatients(list);
+  const el = document.getElementById('demo-message');
+  el.style.display = 'flex';
+  setTimeout(() => { el.style.display = 'none'; }, 3000);
+}
+
+// ── CEK ANTRIAN ───────────────────────────────────────────
+function cariAntrian() {
+  const noRM    = document.getElementById('searchRM').value.trim();
+  const pts     = todayPatients();
+  const errDiv  = document.getElementById('error-cek');
+  const resDiv  = document.getElementById('result-antrian');
+  const listDiv = document.getElementById('daftar-rm');
+
+  listDiv.style.display = 'none';
+
+  const patient = pts.find(p => p.noRM === noRM);
+  if (!patient) {
+    errDiv.textContent = '❌ No. RM tidak ditemukan atau belum terdaftar hari ini.';
+    errDiv.style.display = 'flex';
+    resDiv.style.display = 'none';
+    return;
+  }
+  errDiv.style.display = 'none';
+
+  const waiting      = pts.filter(p => p.poliTujuan === patient.poliTujuan && p.status === 'Menunggu');
+  const idx          = waiting.findIndex(p => p.id === patient.id);
+  const sisaAntrian  = idx >= 0 ? idx : 0;
+  const estimasi     = sisaAntrian * 10;
+
+  resDiv.innerHTML = `
+    <div class="antrian-card">
+      <div class="antrian-num">${patient.nomorAntrian}</div>
+      <div class="antrian-name">${patient.namaLengkap}</div>
+      <div style="margin-top:8px">${badgeHtml(patient.status)}</div>
+      <hr>
+      <div class="info-row">
+        <div class="info-item"><strong>Poli</strong><span>${patient.poliTujuan}</span></div>
+        <div class="info-item"><strong>Sisa Antrian</strong><span>${patient.status==='Menunggu' ? sisaAntrian+' pasien' : '—'}</span></div>
+        <div class="info-item"><strong>Estimasi</strong><span>${patient.status==='Menunggu' ? '~ '+estimasi+' menit' : '—'}</span></div>
+      </div>
+    </div>`;
+  resDiv.style.display = 'block';
+}
+
+// ── LIHAT SEMUA RM ────────────────────────────────────────
+function lihatSemuaRM() {
+  const pts     = todayPatients();
+  const errDiv  = document.getElementById('error-cek');
+  const resDiv  = document.getElementById('result-antrian');
+  const listDiv = document.getElementById('daftar-rm');
+
+  resDiv.style.display = 'none';
+  errDiv.style.display = 'none';
+
+  if (!pts.length) {
+    errDiv.textContent = '⚠️ Belum ada pasien yang terdaftar hari ini. Klik "Generate Data Demo" di halaman utama.';
+    errDiv.style.display = 'flex';
+    listDiv.style.display = 'none';
+    return;
+  }
+
+  // group by poli
+  const byPoli = {};
+  pts.forEach(p => { (byPoli[p.poliTujuan] = byPoli[p.poliTujuan] || []).push(p); });
+
+  let html = '<div class="alert alert-info">📋 <strong>Daftar No. RM Hari Ini</strong> — Klik untuk melihat detail antrian</div>';
+  Object.keys(byPoli).sort().forEach(poli => {
+    html += `<div class="poli-label">🏥 ${poli}</div><div class="rm-grid">`;
+    byPoli[poli].forEach(p => {
+      html += `
+        <div class="rm-card" onclick="pilihRM('${p.noRM}')">
+          <div>
+            <div class="rm-id">${p.noRM}</div>
+            <div class="rm-name">${p.namaLengkap}</div>
+            <div class="rm-ant">Antrian: ${p.nomorAntrian}</div>
+          </div>
+          ${badgeHtml(p.status)}
+        </div>`;
+    });
+    html += '</div>';
+  });
+  html += `<p style="text-align:center;color:var(--text-muted);font-size:.75rem;margin-top:18px;">Total: <strong>${pts.length}</strong> pasien terdaftar hari ini</p>`;
+  listDiv.innerHTML = html;
+  listDiv.style.display = 'block';
+}
+
+function pilihRM(noRM) {
+  document.getElementById('searchRM').value = noRM;
+  cariAntrian();
+  document.getElementById('result-antrian').scrollIntoView({ behavior:'smooth', block:'center' });
+}
+
+// ── LOGIN ─────────────────────────────────────────────────
+function doLogin() {
+  const user = document.getElementById('username').value;
+  const pass = document.getElementById('password').value;
+  const role = document.getElementById('role').value;
+  const errDiv = document.getElementById('error-login');
+  const valid = {
+    pendaftaran:{ password:'daftar123', page:'pendaftaran' },
+    dokter:     { password:'dokter123', page:'dokter' },
+    pmik:       { password:'pmik123',   page:'pmik' }
+  };
+  if (valid[user] && valid[user].password === pass && role === user) {
+    currentUser = { username:user, role };
+    errDiv.style.display = 'none';
+    showPage(valid[user].page);
+  } else {
+    errDiv.textContent = '❌ Username, password, atau role tidak sesuai!';
+    errDiv.style.display = 'flex';
+  }
+}
+function logout() {
+  currentUser = null;
+  document.getElementById('username').value = '';
+  document.getElementById('password').value = '';
+  document.getElementById('role').value     = '';
+  showPage('home');
+}
+
+// ── PENDAFTARAN ───────────────────────────────────────────
+document.getElementById('formPendaftaran').addEventListener('submit', function(e) {
+  e.preventDefault();
+  const fd   = new FormData(this);
+  const poli = fd.get('poliTujuan');
+  const pts  = getPatients();
+  const today = new Date().toDateString();
+  const poliPts = pts.filter(p => new Date(p.waktuDaftar).toDateString() === today && p.poliTujuan === poli);
+  const codes = { 'Poli Umum':'A','Poli Gigi':'B','Poli Anak':'C','Poli Mata':'D','Poli Kebidanan':'E' };
+  const noAnt = codes[poli] + String(poliPts.length + 1).padStart(3,'0');
+
+  const data = {
+    id: 'P' + Date.now(),
+    nomorAntrian: noAnt,
+    noRM:           fd.get('noRM'),
+    nik:            fd.get('nik'),
+    namaLengkap:    fd.get('namaLengkap'),
+    tanggalLahir:   fd.get('tanggalLahir'),
+    jenisKelamin:   fd.get('jenisKelamin'),
+    noTelepon:      fd.get('noTelepon'),
+    alamat:         fd.get('alamat'),
+    poliTujuan:     poli,
+    jenisPembayaran:fd.get('jenisPembayaran'),
+    keluhan:        fd.get('keluhan'),
+    waktuDaftar:    new Date().toISOString(),
+    status:         'Menunggu'
+  };
+  pts.push(data);
+  savePatients(pts);
+
+  const sDiv = document.getElementById('success-daftar');
+  sDiv.innerHTML = `✅ Pasien <strong>${data.namaLengkap}</strong> berhasil didaftarkan! &nbsp; Nomor Antrian: <strong>${noAnt}</strong>`;
+  sDiv.style.display = 'flex';
+  this.reset();
+  setTimeout(() => { sDiv.style.display = 'none'; }, 5000);
+});
+
+// ── PASIEN LAMA ───────────────────────────────────────────
+// Collect unique patients across ALL history (dedupe by noRM, keep latest)
+function getAllPasienLama() {
+  const all = getPatients();
+  const map = {};
+  all.forEach(p => {
+    if (!p.noRM) return;
+    // keep the entry with the latest waktuDaftar per noRM
+    if (!map[p.noRM] || new Date(p.waktuDaftar) > new Date(map[p.noRM].waktuDaftar)) {
+      map[p.noRM] = p;
+    }
+  });
+  return Object.values(map);
+}
+
+function filterPasienLama() {
+  const q        = document.getElementById('searchPasienLama').value.trim().toLowerCase();
+  const dropdown = document.getElementById('plDropdown');
+  const all      = getAllPasienLama();
+
+  // hide dropdown if no patients exist at all
+  if (!all.length) {
+    dropdown.innerHTML = '<div class="pl-empty">Belum ada data pasien lama.</div>';
+    dropdown.classList.add('open');
+    return;
+  }
+
+  let filtered = all;
+  if (q) {
+    filtered = all.filter(p =>
+      p.noRM.toLowerCase().includes(q) ||
+      p.namaLengkap.toLowerCase().includes(q) ||
+      (p.nik && p.nik.toLowerCase().includes(q))
+    );
+  }
+
+  if (!filtered.length) {
+    dropdown.innerHTML = '<div class="pl-empty">Tidak ditemukan pasien yang sesuai.</div>';
+    dropdown.classList.add('open');
+    return;
+  }
+
+  // sort: match on noRM first, then nama
+  filtered.sort((a, b) => {
+    const aRM = a.noRM.toLowerCase().includes(q) ? 0 : 1;
+    const bRM = b.noRM.toLowerCase().includes(q) ? 0 : 1;
+    return aRM - bRM;
+  });
+
+  // limit to 12 results for UX
+  const show = filtered.slice(0, 12);
+
+  let html = '';
+  show.forEach(p => {
+    const lastDate = new Date(p.waktuDaftar).toLocaleDateString('id-ID', { day:'2-digit', month:'short', year:'numeric' });
+    html += `
+      <div class="pl-item" onclick="pilihPasienLama('${p.noRM}')">
+        <div class="pl-left">
+          <div class="pl-rm">${p.noRM}</div>
+          <div class="pl-nama">${p.namaLengkap}</div>
+        </div>
+        <div class="pl-right">NIK: ${p.nik || '—'}<br>${lastDate}</div>
+      </div>`;
+  });
+  if (filtered.length > 12) {
+    html += '<div class="pl-empty" style="font-size:.72rem;">… dan ' + (filtered.length - 12) + ' lainnya. Persempit pencarian.</div>';
+  }
+
+  dropdown.innerHTML = html;
+  dropdown.classList.add('open');
+}
+
+function pilihPasienLama(noRM) {
+  const all     = getPatients();
+  // find the latest record with that noRM
+  const records = all.filter(p => p.noRM === noRM);
+  if (!records.length) return;
+  records.sort((a,b) => new Date(b.waktuDaftar) - new Date(a.waktuDaftar));
+  const p = records[0];
+
+  // fill form fields
+  const form = document.getElementById('formPendaftaran');
+  form.querySelector('[name="noRM"]').value           = p.noRM || '';
+  form.querySelector('[name="nik"]').value            = p.nik || '';
+  form.querySelector('[name="namaLengkap"]').value    = p.namaLengkap || '';
+  form.querySelector('[name="tanggalLahir"]').value   = p.tanggalLahir || '';
+  form.querySelector('[name="jenisKelamin"]').value   = p.jenisKelamin || '';
+  form.querySelector('[name="noTelepon"]').value      = p.noTelepon || '';
+  form.querySelector('[name="alamat"]').value         = p.alamat || '';
+  // Poli & pembayaran & keluhan sengaja dikosongkan — user pilih ulang untuk kunjungan baru
+  form.querySelector('[name="poliTujuan"]').value     = '';
+  form.querySelector('[name="jenisPembayaran"]').value= '';
+  form.querySelector('[name="keluhan"]').value        = '';
+
+  // close dropdown & clear search
+  document.getElementById('plDropdown').classList.remove('open');
+  document.getElementById('searchPasienLama').value = p.namaLengkap + ' (' + p.noRM + ')';
+}
+
+function clearPasienLamaSearch() {
+  document.getElementById('searchPasienLama').value = '';
+  document.getElementById('plDropdown').classList.remove('open');
+  document.getElementById('formPendaftaran').reset();
+}
+
+// close dropdown on outside click
+document.addEventListener('click', function(e) {
+  const wrap = document.getElementById('pasienLamaWrap');
+  if (wrap && !wrap.contains(e.target)) {
+    document.getElementById('plDropdown').classList.remove('open');
+  }
+});
+
+// ── DOKTER ────────────────────────────────────────────────
+function loadDokterData() {
+  const filter = document.getElementById('filterPoli').value;
+  let pts = todayPatients().filter(p => !filter || p.poliTujuan === filter);
+
+  document.getElementById('stat-menunggu').textContent = pts.filter(p => p.status==='Menunggu').length;
+  document.getElementById('stat-dilayani').textContent = pts.filter(p => p.status==='Dilayani').length;
+  document.getElementById('stat-selesai').textContent  = pts.filter(p => p.status==='Selesai').length;
+
+  const order = { Dilayani:1, Menunggu:2, Selesai:3 };
+  pts.sort((a,b) => order[a.status] - order[b.status]);
+
+  let html = '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Antrian</th><th>Nama</th><th>Poli</th><th>Status</th><th>Aksi</th></tr></thead><tbody>';
+  if (!pts.length) {
+    html += '<tr class="empty-row"><td colspan="5">Tidak ada data pasien.</td></tr>';
+  } else {
+    pts.forEach(p => {
+      let btn = '';
+      if (p.status === 'Menunggu')  btn = `<button class="btn btn-info btn-sm" onclick="layaniPasien('${p.id}')">Layani</button>`;
+      if (p.status === 'Dilayani')  btn = `<button class="btn btn-success btn-sm" onclick="selesaiPasien('${p.id}')">Selesai</button>`;
+      html += `<tr>
+        <td><strong style="color:var(--accent)">${p.nomorAntrian}</strong></td>
+        <td>${p.namaLengkap}</td>
+        <td>${p.poliTujuan}</td>
+        <td>${badgeHtml(p.status)}</td>
+        <td>${btn}</td>
+      </tr>`;
+    });
+  }
+  html += '</tbody></table></div>';
+  document.getElementById('table-dokter').innerHTML = html;
+}
+
+function layaniPasien(id) {
+  let pts = getPatients();
+  pts = pts.map(p => p.id === id ? { ...p, status:'Dilayani', waktuMulaiLayanan: new Date().toISOString() } : p);
+  savePatients(pts);
+  loadDokterData();
+}
+function selesaiPasien(id) {
+  let pts = getPatients();
+  pts = pts.map(p => {
+    if (p.id !== id) return p;
+    const start = new Date(p.waktuMulaiLayanan || p.waktuDaftar);
+    const wt    = Math.floor((start - new Date(p.waktuDaftar)) / 60000);
+    return { ...p, status:'Selesai', waktuSelesai: new Date().toISOString(), waktuTungguMenit: wt };
+  });
+  savePatients(pts);
+  loadDokterData();
+}
+
+// ── PMIK ──────────────────────────────────────────────────
+function loadPMIKData() {
+  const fin = todayPatients().filter(p => p.status === 'Selesai' && p.waktuTungguMenit != null);
+
+  if (!fin.length) {
+    document.getElementById('pmik-total').textContent   = '0';
+    document.getElementById('pmik-avg').textContent     = '0';
+    document.getElementById('pmik-fastest').textContent = '0';
+    document.getElementById('pmik-slowest').textContent = '0';
+    document.getElementById('pmik-rekomendasi').innerHTML = '<div class="alert alert-info">⚠️ Belum ada data pasien yang selesai dilayani.</div>';
+    document.getElementById('table-pmik').innerHTML = '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Antrian</th><th>Nama</th><th>Poli</th><th>Waktu Tunggu</th><th>Keterangan</th></tr></thead><tbody><tr class="empty-row"><td colspan="5">Tidak ada data.</td></tr></tbody></table></div>';
+    return;
+  }
+
+  const times   = fin.map(p => p.waktuTungguMenit);
+  const total   = fin.length;
+  const avg     = Math.round(times.reduce((a,b) => a+b, 0) / total);
+  const fastest = Math.min(...times);
+  const slowest = Math.max(...times);
+
+  document.getElementById('pmik-total').textContent   = total;
+  document.getElementById('pmik-avg').textContent     = avg;
+  document.getElementById('pmik-fastest').textContent = fastest;
+  document.getElementById('pmik-slowest').textContent = slowest;
+
+  // rekomendasi
+  let items = [];
+  if (avg > 30)    items.push('Rata-rata waktu tunggu melebihi target 30 menit. Evaluasi diperlukan.');
+  if (slowest > 60) items.push('Terdapat pasien menunggu lebih dari 1 jam. Perlu tindakan segera.');
+  if (!items.length) items.push('✅ Performa pelayanan sudah baik! Tidak ada catatan negatif.');
+  document.getElementById('pmik-rekomendasi').innerHTML =
+    `<div class="reko"><div class="reko-title">📊 Rekomendasi</div><ul>${items.map(i=>'<li>'+i+'</li>').join('')}</ul></div>`;
+
+  // tabel
+  let html = '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Antrian</th><th>Nama</th><th>Poli</th><th>Waktu Tunggu</th><th>Keterangan</th></tr></thead><tbody>';
+  fin.forEach(p => {
+    const cls = p.waktuTungguMenit < 20 ? 'c-ok' : p.waktuTungguMenit < 40 ? 'c-warn' : 'c-bad';
+    const ket = p.waktuTungguMenit < 20 ? 'Baik' : p.waktuTungguMenit < 40 ? 'Cukup' : 'Perlu Perbaikan';
+    html += `<tr>
+      <td>${p.nomorAntrian}</td>
+      <td>${p.namaLengkap}</td>
+      <td>${p.poliTujuan}</td>
+      <td class="${cls}">${p.waktuTungguMenit} menit</td>
+      <td>${ket}</td>
+    </tr>`;
+  });
+  html += '</tbody></table></div>';
+  document.getElementById('table-pmik').innerHTML = html;
+}
+
+// ── INIT ──────────────────────────────────────────────────
+try {
+  localStorage.setItem('_test','1');
+  localStorage.removeItem('_test');
+} catch(e) {
+  alert('Browser Anda tidak mendukung localStorage. Gunakan browser modern.');
+}
+</script>
+</body>
+</html>
